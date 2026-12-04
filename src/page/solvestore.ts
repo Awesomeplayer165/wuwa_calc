@@ -5,7 +5,7 @@ import { defaultFilters, AXES, costLevel, member, axisOpen, eligibleWeapons, seq
 import type { Pick, SolveSave, Member, Filters, TeamCost, ScopedCompare, Solved } from "../solve/solver.js";
 import { teamAt } from "../resonators/teams.js";
 import { TUNE_BREAK_ENEMY } from "../resonators/tunebreak.js";
-import { bestPicks, picksCache, results, filters, TEAMS } from "./model.js";
+import { bestPicks, picksCache, results, filters, TEAMS, clearExpandedRows } from "./model.js";
 
 /* --------------------------------------------------------------- solves kept across page loads */
 /** Solves are kept in sessionStorage keyed on the build: under dev.py the build is `/__solvestamp`'s
@@ -38,7 +38,7 @@ let restoredSolves = false;
 export function discardRestoredSolves(): boolean {
   if (!restoredSolves) return false;
   restoredSolves = false;
-  bestPicks.clear(); picksCache.clear(); results.clear();
+  bestPicks.clear(); picksCache.clear(); results.clear(); clearExpandedRows();
   shippedKeys.clear(); shippedStates = null; shippedFiles.clear(); shippedFetched.clear();
   try { sessionStorage.removeItem(SOLVES_KEY); } catch { /* no storage */ }
   return true;

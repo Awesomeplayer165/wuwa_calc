@@ -416,7 +416,9 @@ export const sequenceTag = (m: Member, combo: Combo): string | null => sequenceT
 export const refineTag = (m: Member, combo: Combo): string => `${m.name} R${combo.weapon.refinement}`;
 
 function rowWanted(row: TeamRow): boolean {
-  return namesHold(echoFilters, row.combo.map((c, i) => echoLabel(row.members[i]!.loadout, c.echo))) && tagsHold(row);
+  return (!echoFilters.size || namesHold(echoFilters,
+    row.combo.map((c, i) => echoLabel(row.members[i]!.loadout, c.echo)))) &&
+    (!resonatorFilters.size || tagsHold(row));
 }
 
 /** Loosen the option filters just enough for this build to be listed: a hidden pick it wears and an
@@ -464,12 +466,18 @@ export function snapshotFilters(): () => void {
   };
 }
 
+// Retain only the last expansion per team; filters still run on every read.
+const expandedTeams = new Map<string, { solved: Solved; rows: TeamRow[] }>();
+export const clearExpandedRows = (): void => expandedTeams.clear();
+
 /** One team's rows: every combo its solve opened (solver.ts `rowPicks()`) as real gear, filed as
  *  already run off the solve's scores, filtered to what the option filters want — or every one of
  *  them with `all`, the table's own filters aside. */
 function expandTeam(teamKey: string, members: Member[], all = false, f: Filters = filters): TeamRow[] {
   const solved = bestPicks.get(bestKey(teamKey, members, f));
   if (!solved || (!all && !teamWanted(teamKey, members))) return [];
+  const cached = expandedTeams.get(teamKey);
+  if (cached?.solved === solved) return listRows(cached.rows, all);
   const rows = new Map<string, TeamRow>();
   const file = (picks: Pick[], score: Solved["scores"][number] | undefined, list: boolean): void => {
     const combo = picks.map((p, i) => comboOf(members[i]!.loadout, p));
@@ -480,12 +488,18 @@ function expandTeam(teamKey: string, members: Member[], all = false, f: Filters 
   solved.rows.forEach((picks, r) => file(picks, solved.scores[r], true));
   // hidden rows are filed as run for the gear compares, never listed
   (solved.hidden ?? []).forEach((picks, r) => file(picks, solved.hiddenScores?.[r], false));
-  return all ? [...rows.values()] : [...rows.values()].filter(rowWanted);
+  const expanded = [...rows.values()];
+  expandedTeams.set(teamKey, { solved, rows: expanded });
+  return listRows(expanded, all);
+}
+function listRows(rows: TeamRow[], all: boolean): TeamRow[] {
+  return all || (!echoFilters.size && !resonatorFilters.size) ? rows.slice() : rows.filter(rowWanted);
 }
 
 /** Every row the filters open, then each pinned row they left out, built straight off its key. */
 export function teamRows(): TeamRow[] {
   const rows = Object.entries(TEAMS).flatMap(([key, members]) => expandTeam(key, members));
+  if (!pinnedRows.size) return rows;
   const listed = new Set(rows.map((row) => row.key));
   for (const key of pinnedRows) {
     const row = listed.has(key) ? null : rowFromKey(key);
