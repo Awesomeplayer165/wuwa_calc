@@ -62,7 +62,6 @@ const route = (): void => {
 /** A mid-pass redraw: every row in hand that the filters keep. It swaps the table alone and leaves the
  *  filter aside as it stands (`drawPage`); held back while a click, menu or panel is under way. */
 function drawInHand(): void {
-  if (redrawWaits()) return;
   const rows = teamRows().filter((row) => results.has(row.key));
   if (rows.length === visibleRows.length && rows.every((row, i) => row.key === visibleRows[i]!.key)) return;
   setVisibleRows(rows);
@@ -83,8 +82,14 @@ async function refresh(): Promise<void> {
   const f = structuredClone(filters);
   barReset();
   // the table fills in as teams land, at most every 250ms, rather than all at once at the end
+  let drawnSolves = -1, drawnRuns = -1;
   const filling = setInterval(() => {
-    if (!stale()) drawInHand();
+    if (stale() || redrawWaits()) return;
+    // A fresh filter pass resets the counts; pinning redraws the table directly.
+    if (drawnSolves === bestPicks.size && drawnRuns === results.size) return;
+    drawInHand();
+    drawnSolves = bestPicks.size;
+    drawnRuns = results.size;
   }, 250);
   try {
     const inPlay = Object.entries(TEAMS).filter(([key, members]) => teamWanted(key, members));
