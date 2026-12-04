@@ -456,8 +456,26 @@ a[href^="http"]::after {
 .loading-status {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  text-align: center;
+  max-inline-size: min(100%, 95vw);
 }
+.solve-duration {
+  position: fixed;
+  inset-inline-start: 12px;
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+body:has(#loading:not([hidden])) .solve-duration { visibility: hidden; }
 /* what went wrong on the way up (index.html's own handlers), in full under the bar — the one
    part of the overlay that takes the pointer, so the text can be selected and copied */
 .loading-error {

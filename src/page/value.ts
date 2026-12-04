@@ -12,7 +12,7 @@ import { applyHash, syncHash } from "./hash.js";
 import { settingsBox, closedHelp } from "./options.js";
 import { Rarity } from "../engine/def/stats.js";
 import { paint } from "./pool.js";
-import { overlayPhase, overlayHide, showError, ensureBestPicks } from "./loading.js";
+import { overlayPhase, overlayHide, showError, barReset, resetSolveTime, ensureBestPicks } from "./loading.js";
 import { accountGains } from "../solve/packing.js";
 import type { PackTeam } from "../solve/packing.js";
 import { isRover, esc, dprOf, pageOf, labelIn, drawPage, wireHelp, clearBuilds, setBuildFilters, noteBox } from "./roster.js";
@@ -228,6 +228,8 @@ let generation = 0;
 /** Solve whatever the filters need that isn't in hand, then pack and draw. */
 async function load(): Promise<void> {
   const gen = ++generation;
+  barReset();
+  resetSolveTime();
   const f = valueFilters();
   const teams = Object.entries(TEAMS).filter(([, members]) => members.every((m) => hasBuild(m, f)));
   await ensureBestPicks(teams, f, () => gen !== generation);

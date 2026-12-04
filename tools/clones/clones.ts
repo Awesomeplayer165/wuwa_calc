@@ -8,11 +8,11 @@ import { fmt } from "../../src/page/display.js";
 import { hasBuild, bestKey, loadoutName } from "../../src/solve/solver.js";
 import type { TeamCost, Member } from "../../src/solve/solver.js";
 import type { RowScore } from "../../src/solve/teamrun.js";
-import { TEAMS, bestPicks, filters, MATRIX_RESONATORS, memberLabel } from "../../src/page/model.js";
+import { TEAMS, bestPicks, filters, MATRIX_RESONATORS, memberLabel, estimatedRowCount } from "../../src/page/model.js";
 import { applyHash, syncHash, pageUrl } from "../../src/page/hash.js";
 import { settingsBox, closedHelp } from "../../src/page/options.js";
 import { paint, solveAll, cancelQueued } from "../../src/page/pool.js";
-import { overlayPhase, overlayHide, showError, barReset, barProgress, redrawWaits } from "../../src/page/loading.js";
+import { overlayPhase, overlayHide, showError, barReset, resetSolveTime, recordSolveTime, barStart, barProgress, redrawWaits } from "../../src/page/loading.js";
 import { esc, buildOf, drawPage, wireHelp, clearBuilds, dprOf } from "../../src/page/roster.js";
 
 const app = document.getElementById("app")!;
@@ -140,29 +140,42 @@ let generation = 0;
  *  solve threw keeps its row, reading "error", rather than going up on the loading screen. */
 async function load(): Promise<void> {
   const gen = ++generation;
+  barReset();
+  resetSolveTime();
   cancelQueued();
   const f = structuredClone(filters);
   const missing = Object.entries(TEAMS).filter(([key, members]) => members.every((m) => hasBuild(m, f)) &&
     !bestPicks.has(bestKey(key, members, f)));
   if (missing.length) {
     overlayPhase("Running Calculations...", true);
-    barReset();
     await paint();
-    const done = new Set<Member[]>();
+    if (gen !== generation) return;
+    const budget = new Map(missing.map(([, members]) => [members, Math.max(1, estimatedRowCount(members, f))]));
+    const total = [...budget.values()].reduce((sum, rows) => sum + rows, 0);
+    barStart(0, total, total === missing.length ? "rows" : "estimated rows");
+    const counted = new Map<Member[], number>();
+    let done = 0;
     const filling = setInterval(() => {
       // a click on a row is not cut off by the row being drawn again under it
       if (gen === generation && !redrawWaits()) render();
     }, 250);
+    const started = performance.now();
     try {
       await solveAll(missing, f, (members, part) => {
-        if (part < 1 || gen !== generation) return;
-        done.add(members);
-        barProgress(done.size, missing.length);
+        if (gen !== generation) return;
+        const rows = budget.get(members)!;
+        const at = part >= 1 ? rows : Math.min(rows - 1, Math.round(rows * part));
+        const was = counted.get(members) ?? 0;
+        if (at <= was) return;
+        counted.set(members, at);
+        done += at - was;
+        barProgress(done);
       });
     } finally {
       clearInterval(filling);
     }
     if (gen !== generation) return;
+    recordSolveTime(started);
   }
   render();
   overlayHide();
