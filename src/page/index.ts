@@ -9,7 +9,7 @@
  *   solve/solver.ts  the build search (also the Worker entry); solve/teamrun.ts the engine run it scores
  */
 import { bestKey } from "../solve/solver.js";
-import { paint, breathe, workerPool, cancelQueued } from "./pool.js";
+import { paint, breathe, cancelQueued } from "./pool.js";
 import { runTeam } from "../solve/teamrun.js";
 import { TEAMS, filters, results, bestPicks, teamWanted, teamRows, setVisibleRows, visibleRows } from "./model.js";
 import type { TeamRow } from "./model.js";
@@ -88,9 +88,7 @@ async function refresh(): Promise<void> {
   }, 250);
   try {
     const inPlay = Object.entries(TEAMS).filter(([key, members]) => teamWanted(key, members));
-    // workers come up while the table draws, but only if there is something to solve
     const solving = inPlay.some(([key, members]) => !bestPicks.has(bestKey(key, members, f)));
-    if (solving) workerPool();
     // the rows the new filters drop go at once, the ones they keep stay up
     if (solving || !visibleRows.length) {
       setVisibleRows(teamRows().filter((row) => results.has(row.key)));
@@ -144,9 +142,6 @@ async function boot(): Promise<void> {
   applyHash();
   await refresh();
   syncHash(null);
-  // the pool the first compare would otherwise wait on, brought up once the table is on screen
-  const idle = globalThis.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 500));
-  idle(() => { workerPool(); });
 
   // only a real navigation gets here — `syncHash()` writes fire nothing
   addEventListener("hashchange", () => {

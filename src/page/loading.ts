@@ -6,7 +6,7 @@ import { fmt } from "./display.js";
 import { hasBuild, bestKey } from "../solve/solver.js";
 import type { Member, Filters } from "../solve/solver.js";
 import { TEAMS, bestPicks, estimatedRowCount } from "./model.js";
-import { paint, workerPool, solveAll } from "./pool.js";
+import { paint, solveAll } from "./pool.js";
 import { lift } from "./layer.js";
 
 /* ---------------------------------------------------------------------------------- overlay */
@@ -172,7 +172,6 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
     progress();
   };
 
-  workerPool();
   await solveAll(solvable, f, share);
   if (stale()) return false;
   await paint();
@@ -184,7 +183,6 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
 export async function solveQuiet(teamKey: string, f: Filters): Promise<void> {
   const members = TEAMS[teamKey]!;
   if (bestPicks.has(bestKey(teamKey, members, f)) || !members.every((m) => hasBuild(m, f))) return;
-  workerPool();
   await solveAll([[teamKey, members]], f, () => {});
 }
 
