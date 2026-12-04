@@ -11,7 +11,7 @@ import type { RowScore } from "../../src/solve/teamrun.js";
 import { TEAMS, bestPicks, filters, MATRIX_RESONATORS, memberLabel } from "../../src/page/model.js";
 import { applyHash, syncHash, pageUrl } from "../../src/page/hash.js";
 import { settingsBox, closedHelp } from "../../src/page/options.js";
-import { paint, workerPool, solveAll, cancelQueued } from "../../src/page/pool.js";
+import { paint, solveAll, cancelQueued } from "../../src/page/pool.js";
 import { overlayPhase, overlayHide, showError, barReset, barProgress, redrawWaits } from "../../src/page/loading.js";
 import { esc, buildOf, drawPage, wireHelp, clearBuilds, dprOf } from "../../src/page/roster.js";
 
@@ -154,7 +154,6 @@ async function load(): Promise<void> {
       if (gen === generation && !redrawWaits()) render();
     }, 250);
     try {
-      workerPool();
       await solveAll(missing, f, (members, part) => {
         if (part < 1 || gen !== generation) return;
         done.add(members);

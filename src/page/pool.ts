@@ -19,9 +19,18 @@ export async function breathe(): Promise<void> {
   lastPaint = performance.now();
 }
 
-/** One team per message; workers are kept for the session (each parses the whole engine graph). */
-let pool: Worker[] | null = null;
-let poolTried = false;
+// Every worker loads the full engine and keeps a separate solve cache.
+const pool = new Set<Worker>();
+let workerLimit: number | undefined;
+
+function workerBudget(): number {
+  const { hardwareConcurrency, deviceMemory } = navigator as Navigator & { deviceMemory?: number };
+  const cores = Math.max(1, hardwareConcurrency || 4);
+  // If the browser doesn't report memory, keep its existing CPU-based budget.
+  if (!deviceMemory) return cores;
+  const memoryLimit = deviceMemory >= 8 ? 4 : deviceMemory >= 4 ? 2 : 1;
+  return Math.min(cores, memoryLimit);
+}
 
 /** A team to solve: what it was asked under — the filters of the pass that wanted it, not whatever
  *  they are by the time it comes back — and who is waiting on the answer. */
@@ -44,33 +53,36 @@ let jobId = 0;
  *  the page anyway; until it does, this keeps the roster on one engine instead of round-tripping
  *  every team through a worker whose answer can't be used. The teams they were on go back in line. */
 function dropWorkers(): void {
-  for (const w of pool ?? []) w.terminate();
-  pool = null;
+  for (const w of pool) w.terminate();
+  pool.clear();
+  workerLimit = 0;
   queue.unshift(...busy.values());
   busy.clear();
   void drainHere();
 }
 
-export function workerPool(): Worker[] | null {
-  if (poolTried) return pool;
-  poolTried = true;
-  const want = Math.max(1, navigator.hardwareConcurrency || 4);
-  try {
-    // ./solver.js is the bundled sibling, loaded under the page's own build id (tools/stamp.mjs): cached with the
-    // page, and no worker solves on another build's kits
-    const build = document.documentElement.dataset.build || Date.now();
-    pool = Array.from({ length: want }, () =>
-      new Worker(new URL(`./solver.js?v=${build}`, import.meta.url), { type: "module" }));
-    for (const w of pool) listen(w);
-  } catch (err) {
-    console.warn("Workers unavailable, optimizing on the main thread instead:", err);
-    pool = null;
+/** Start only workers with jobs to do, below the CPU and memory budget. */
+function fillWorkers(): void {
+  workerLimit ??= workerBudget();
+  for (const w of pool) if (queue.length && !busy.has(w)) handOut(w);
+  while (queue.length && pool.size < workerLimit) {
+    let w: Worker;
+    try {
+      const build = document.documentElement.dataset.build || Date.now();
+      w = new Worker(new URL(`./solver.js?v=${build}`, import.meta.url), { type: "module" });
+    } catch (err) {
+      console.warn("Could not start another solver worker:", err);
+      workerLimit = pool.size;
+      break;
+    }
+    pool.add(w);
+    listen(w);
+    handOut(w);
   }
-  return pool;
+  if (!pool.size) void drainHere();
 }
 
-/** A worker's answers, routed by request id to the team it is on. One that throws or answers with
- *  a solve that doesn't fit this build is redone on this thread, so the table is always complete. */
+/** Route each worker's answer to its active job. */
 function listen(w: Worker): void {
   w.onmessage = ({ data }: MessageEvent<SolveResponse | SolveProgress>) => {
     const job = busy.get(w);
@@ -90,11 +102,16 @@ function listen(w: Worker): void {
     dropWorkers();
   };
   w.onerror = (e) => {
-    const job = busy.get(w);
     e.preventDefault();
-    if (!job) return;
-    console.warn(`worker failed on ${job.key}, solving it here:`, e.message);
-    settle(w, job, solveTeam(job.key, job.members, job.f, job.known));
+    if (!pool.delete(w)) return;
+    const job = busy.get(w);
+    busy.delete(w);
+    w.terminate();
+    // Retire the failed worker instead of repeatedly scheduling work on it.
+    workerLimit = pool.size;
+    if (job) queue.unshift(job);
+    console.warn("Solver worker failed; retrying with fewer workers:", e.message);
+    fillWorkers();
   };
 }
 
@@ -150,8 +167,6 @@ export function solveAll(teams: [string, Member[]][], f: Filters, share: (member
     inFlight.set(bk, solved);
     return solved;
   });
-  if (pool) {
-    for (const w of pool) if (!busy.has(w)) handOut(w);
-  } else void drainHere();
+  fillWorkers();
   return Promise.all(waits).then(() => undefined);
 }

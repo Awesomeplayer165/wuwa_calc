@@ -10,7 +10,7 @@ import { wireSourcePanels } from "./panels.js";
 import { renderDetail, previewBackdrop } from "./detail.js";
 import { onSwitch, onSolve } from "./pickmenu.js";
 import type { Attempt } from "./pickmenu.js";
-import { paint, workerPool, cancelQueued } from "./pool.js";
+import { paint, cancelQueued } from "./pool.js";
 import { overlayPhase, overlayNow, overlayHide, showError, barReset, ensureBestPicks, solveQuiet } from "./loading.js";
 import { wirePeebToggle } from "./icons.js";
 
@@ -130,8 +130,6 @@ async function boot(): Promise<void> {
   }
   // the code as it reads, a gear part that didn't read gone
   syncHash();
-  const idle = globalThis.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 500));
-  idle(() => { workerPool(); });
 
   // only a real navigation gets here — `syncHash()` writes fire nothing: another team's link was typed in
   addEventListener("hashchange", () => location.reload());
