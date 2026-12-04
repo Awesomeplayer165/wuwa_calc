@@ -148,14 +148,16 @@ function renderBar(): void {
   const elapsed = performance.now() - started;
   // Average for this stage, excluding cached rows. Wait out the first burst.
   const perSecond = elapsed > 0 ? (done - initial) * 1000 / elapsed : 0;
-  const rate = elapsed >= 500 && perSecond >= 0.01 ? rateFormat.format(perSecond) : "";
+  const rate = elapsed < 500 || perSecond <= 0 ? ""
+    : perSecond < 0.01 ? `<${rateFormat.format(0.01)}` : rateFormat.format(perSecond);
   const count = `${fmt(done)} / ${fmt(total)}`;
   const short = unit === "rows" ? "rows" : "est. rows";
   overlayFill.style.width = `${done / total * 100}%`;
-  overlayCount.textContent = `${count} ${short}${rate ? ` · ${rate} ${short}/s` : ""}`;
+  overlayCount.textContent = `${count} ${short} · ${rate || "—"} ${short}/s`;
   overlayTrack.setAttribute("aria-valuenow", String(done));
-  overlayTrack.setAttribute("aria-valuetext",
-    `${fmt(done)} of ${fmt(total)} ${unit}${rate ? `, ${rate} ${unit} per second on average` : ""}`);
+  const spokenRate = rate.startsWith("<") ? `less than ${rate.slice(1)}` : rate;
+  const spoken = rate ? `${spokenRate} ${unit} per second on average` : "rate not measured yet";
+  overlayTrack.setAttribute("aria-valuetext", `${fmt(done)} of ${fmt(total)} ${unit}, ${spoken}`);
 }
 
 export function barStart(initial: number, total: number, unit: ProgressUnit): void {
