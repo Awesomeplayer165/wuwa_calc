@@ -11,7 +11,6 @@ import { defaultFilters, hasBuild, bestKey } from "../solve/solver.js";
 import type { Filters, TeamCost } from "../solve/solver.js";
 import { TEAMS, RESONATOR_HUE, FALLBACK_HUE, bestPicks, filters, MATRIX_RESONATORS, weaponPart, memberTag, roleOf } from "./model.js";
 import { applyHash, syncHash, resonatorUrl } from "./hash.js";
-import { loadSolves, saveSolves } from "./solvestore.js";
 import { settingsBox, teamMode, setTeamMode, closedHelp } from "./options.js";
 import { paint } from "./pool.js";
 import { overlay, overlayPhase, overlayHide, showError, ensureBestPicks, redrawWaits } from "./loading.js";
@@ -279,7 +278,6 @@ async function load(): Promise<void> {
   } finally {
     clearInterval(filling);
   }
-  saveSolves();
   await paint();
   ranked = true;
   compute();
@@ -298,7 +296,6 @@ async function boot(): Promise<void> {
   // the boxes and the tier headings up first, every tier empty until the solves are in
   render();
   wirePeebToggle(render);
-  await loadSolves();
   await load();
 }
 

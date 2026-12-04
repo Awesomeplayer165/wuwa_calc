@@ -468,7 +468,6 @@ export function snapshotFilters(): () => void {
 
 // Retain only the last expansion per team; filters still run on every read.
 const expandedTeams = new Map<string, { solved: Solved; rows: TeamRow[] }>();
-export const clearExpandedRows = (): void => expandedTeams.clear();
 
 /** One team's rows: every combo its solve opened (solver.ts `rowPicks()`) as real gear, filed as
  *  already run off the solve's scores, filtered to what the option filters want — or every one of

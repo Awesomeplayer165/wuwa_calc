@@ -14,7 +14,6 @@ import { runTeam } from "../solve/teamrun.js";
 import { TEAMS, filters, results, bestPicks, teamWanted, teamRows, setVisibleRows, visibleRows } from "./model.js";
 import type { TeamRow } from "./model.js";
 import { applyHash, syncHash, hashParams, pageUrl } from "./hash.js";
-import { discardRestoredSolves, loadSolves, saveSolves } from "./solvestore.js";
 import { wireSourcePanels } from "./panels.js";
 import { renderComparison } from "./table.js";
 import { onRefresh } from "./tableactions.js";
@@ -100,7 +99,6 @@ async function refresh(): Promise<void> {
 
     await ensureBestPicks(inPlay, f, stale);
     if (stale()) return;
-    saveSolves();
     const rows = teamRows();
     const cached = rows.filter((row) => results.has(row.key));
     const missing = cached.length !== rows.length;
@@ -120,13 +118,6 @@ async function refresh(): Promise<void> {
     }
   } catch (err) {
     if (stale()) return;
-    // a restored solve that no longer fits is retried once without any (the usual published-site break)
-    if (discardRestoredSolves()) {
-      console.warn("restored solves failed to load; solving the roster here instead", err);
-      setVisibleRows([]);
-      await refresh();
-      return;
-    }
     showError(err);
     return;
   } finally {
@@ -151,11 +142,9 @@ async function boot(): Promise<void> {
     if (el?.dataset.team) location.assign(pageUrl(el.dataset.team));
   });
   applyHash();
-  await loadSolves();
   await refresh();
   syncHash(null);
   // the pool the first compare would otherwise wait on, brought up once the table is on screen
-  // (a roster served whole from the shipped solves never asks for it during boot)
   const idle = globalThis.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 500));
   idle(() => { workerPool(); });
 
