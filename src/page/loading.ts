@@ -6,7 +6,6 @@ import { fmt } from "./display.js";
 import { hasBuild, bestKey } from "../solve/solver.js";
 import type { Member, Filters } from "../solve/solver.js";
 import { TEAMS, bestPicks, estimatedRowCount } from "./model.js";
-import { loadShipped, saveSolves, isShipped } from "./solvestore.js";
 import { paint, workerPool, solveAll } from "./pool.js";
 import { lift } from "./layer.js";
 
@@ -58,14 +57,13 @@ export function overlayHide(): void {
   overlay.hidden = true;
 }
 
-/** Each team whose solve threw here, by solve key, once: its error goes up on the loading screen. A shipped one
- *  only keeps its error row: precompute already reported it. */
+/** Each team whose solve threw here is reported once per solve key. */
 const reported = new Set<string>();
 function reportErrored(inPlay: [string, Member[]][], f: Filters): void {
   for (const [key, members] of inPlay) {
     const bk = bestKey(key, members, f);
     const error = bestPicks.get(bk)?.scores.find((s) => s.error !== undefined)?.error;
-    if (error === undefined || reported.has(bk) || isShipped(bk)) continue;
+    if (error === undefined || reported.has(bk)) continue;
     reported.add(bk);
     showError(`${members.map((m) => m.name).join(" / ")}: ${error}`);
   }
@@ -135,7 +133,6 @@ export async function ensureBestPicks(inPlay: [string, Member[]][], f: Filters,
 }
 
 async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () => boolean): Promise<boolean> {
-  await loadShipped(f);
   if (stale()) return false;
   const teams = inPlay.filter(([key, members]) => !bestPicks.has(bestKey(key, members, f)));
   if (!teams.length) return false;
@@ -186,10 +183,8 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
  *  figures off (pickmenu.ts). */
 export async function solveQuiet(teamKey: string, f: Filters): Promise<void> {
   const members = TEAMS[teamKey]!;
-  await loadShipped(f);
   if (bestPicks.has(bestKey(teamKey, members, f)) || !members.every((m) => hasBuild(m, f))) return;
   workerPool();
   await solveAll([[teamKey, members]], f, () => {});
-  saveSolves();
 }
 

@@ -6,7 +6,6 @@
 import { runTeamTraced } from "../solve/teamrun.js";
 import { TEAMS, filters, results, rowFromKey, solvedRows, admitBuild } from "./model.js";
 import { applyHash, syncHash, hashTeam, pageUrl, reopenDetail, tagTeam, gearShut, tagFilters } from "./hash.js";
-import { discardRestoredSolves, loadSolves, saveSolves } from "./solvestore.js";
 import { wireSourcePanels } from "./panels.js";
 import { renderDetail, previewBackdrop } from "./detail.js";
 import { onSwitch, onSolve } from "./pickmenu.js";
@@ -37,7 +36,6 @@ async function switchTo(teamKey: string, attempts: Attempt[], undo: () => void):
       if (!attempt.setUp()) continue;
       await ensureBestPicks([[teamKey, TEAMS[teamKey]!]], structuredClone(filters), stale);
       if (stale()) return;
-      saveSolves();
       const row = attempt.choose(solvedRows(teamKey));
       if (!row) continue;
       // a teammate re-picked past the guess the pick was costed on can still trip a filter
@@ -125,14 +123,7 @@ async function boot(): Promise<void> {
   const named = hashTeam();
   const teamKey = named && (TEAMS[named.split("-")[0]!] ? named.split("-")[0]! : tagTeam(named));
   if (teamKey) previewBackdrop(TEAMS[teamKey]!);
-  await loadSolves();
-  let shown = await bootDetail().catch((err: unknown) => {
-    if (!discardRestoredSolves()) throw err;
-    console.warn("restored solves failed to load; solving the roster here instead", err);
-    return null;
-  });
-  // a restored solve that no longer fit is retried once without any
-  if (shown === null) shown = await bootDetail();
+  const shown = await bootDetail();
   if (!shown) {
     location.replace("./");
     return;

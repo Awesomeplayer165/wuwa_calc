@@ -10,7 +10,6 @@ import type { TeamCost, Member } from "../../src/solve/solver.js";
 import type { RowScore } from "../../src/solve/teamrun.js";
 import { TEAMS, bestPicks, filters, MATRIX_RESONATORS, memberLabel } from "../../src/page/model.js";
 import { applyHash, syncHash, pageUrl } from "../../src/page/hash.js";
-import { loadSolves, saveSolves } from "../../src/page/solvestore.js";
 import { settingsBox, closedHelp } from "../../src/page/options.js";
 import { paint, workerPool, solveAll, cancelQueued } from "../../src/page/pool.js";
 import { overlayPhase, overlayHide, showError, barReset, barProgress, redrawWaits } from "../../src/page/loading.js";
@@ -165,7 +164,6 @@ async function load(): Promise<void> {
       clearInterval(filling);
     }
     if (gen !== generation) return;
-    saveSolves();
   }
   render();
   overlayHide();
@@ -179,7 +177,6 @@ async function boot(): Promise<void> {
   addEventListener("hashchange", () => location.reload());
   render();
   wirePeebToggle(render);
-  await loadSolves();
   await load();
 }
 

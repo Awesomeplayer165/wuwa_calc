@@ -7,9 +7,11 @@ everything under `src/` into `dist/`, mirrored one level deeper (`src/engine/def
 ```
 python dev.py                  # compilers + server; then http://127.0.0.1:8731/index.html
 npm run build                  # tsc into dist/src/, then esbuild into dist/bundle/
-npm run precompute             # solve every team, write dist/solves/ for the published site
+npm run precompute             # optional offline export of solved teams to dist/solves/
 npx tsc --noEmit               # just typecheck
 ```
+
+Solves are recomputed on every page load and cached in memory only.
 
 Has to be served, not opened off disk — browsers block module imports on `file://` URLs. Use
 `127.0.0.1`, not `localhost`: the server binds IPv4 only, and on Windows `localhost` tries IPv6
@@ -43,7 +45,7 @@ first and stalls ~200ms on *every* connection.
 | `src/solve/solver.ts` | the filter/pick vocabulary and the build search; also the Worker entry point |
 | `src/solve/teamrun.ts` | the DOM-free engine run the search scores (`runTeam`) and the lines/totals read off it |
 | `src/solve/breakplan.ts` | Tune Break placement: for S0 Mornye beside a Rupture or Strain applier, how many ready presses each break waits out, searched once per team and chain levels |
-| `src/solve/precompute.ts` | solves the whole roster offline into `dist/solves/`, one file per filter state, so the published site opens with no search; each key is solved once and `index.json` names the files a state needs |
+| `src/solve/precompute.ts` | optional offline solve export into `dist/solves/`; browser pages do not load it |
 | `src/solve/packing.ts` | the Value page's exact vigor-capacitated packing |
 | `src/echoes/mainstats.ts` / `substats.ts` | echo main-stat builds (`mainstats()`/`mainstatOptions()`) and substat spreads (`substats()`/`chem()`) |
 | `src/resonators/<attribute>/*.ts` | one folder per attribute (`aero`, `electro`, `fusion`, `glacio`, `havoc`, `spectro`): one file per resonator — actions, buffs, the Resonator itself, talents, inherent skills, sequences, rotations and loadouts (Hsin's rotations sit in `hsin_rotations.ts`) |

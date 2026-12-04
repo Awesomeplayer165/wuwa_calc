@@ -9,7 +9,6 @@ import { defaultFilters, hasBuild, bestKey } from "../solve/solver.js";
 import type { Member, Filters, TeamCost } from "../solve/solver.js";
 import { TEAMS, RESONATOR_HUE, FALLBACK_HUE, bestPicks, filters, MATRIX_RESONATORS, TWO_VIGOR } from "./model.js";
 import { applyHash, syncHash } from "./hash.js";
-import { loadSolves, saveSolves } from "./solvestore.js";
 import { settingsBox, closedHelp } from "./options.js";
 import { Rarity } from "../engine/def/stats.js";
 import { paint } from "./pool.js";
@@ -233,7 +232,6 @@ async function load(): Promise<void> {
   const teams = Object.entries(TEAMS).filter(([, members]) => members.every((m) => hasBuild(m, f)));
   await ensureBestPicks(teams, f, () => gen !== generation);
   if (gen !== generation) return;
-  saveSolves();
   overlayPhase("Computing Values...", true);
   await paint();
   if (gen !== generation) return;
@@ -256,7 +254,6 @@ async function boot(): Promise<void> {
   // the box and the table's headings up first, the table empty until the solves are in
   render();
   wirePeebToggle(render);
-  await loadSolves();
   await load();
 }
 
