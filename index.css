@@ -2441,9 +2441,7 @@ body.nobanners.backdropped { background: var(--bg); }
 .tierpage main { padding-bottom: 26px; }
 .tierpage { --tiercol: 64px; }
 /* only as wide as its capped columns (never past the room it has) */
-.tierpage .tcwrap { width: fit-content; max-width: 100%; transition: filter .15s; }
-/* the tier table alone blurred under the bar while it fills in; the aside stays sharp */
-.tierpage:has(#loading:not([hidden])) .tcwrap { filter: blur(3px) brightness(.75); }
+.tierpage .tcwrap { width: fit-content; max-width: 100%; }
 /* three cards and their gaps (`.tcard` 82px, `.tiercards` 6px gap and 4px padding a side: blocks twice as far apart
    as the portraits inside one) */
 /* `--rolegap` between the blocks, 6px between the tier names and the first */
