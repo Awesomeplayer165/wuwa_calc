@@ -143,16 +143,15 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
   // a role with no weapon it may hold, or no chain level its rotation covers, has no build, and
   // its teams drop out; the heaviest teams (most rows to open) go first so the pool's tail isn't
   // one worker on a 5x team
-  const rowsOf = (members: Member[]): number => (members.every((m) => hasBuild(m, f)) ? estimatedRowCount(members, f)
-    : 0);
-  const solvable = teams.filter(([, members]) => members.every((m) => hasBuild(m, f)))
-    .map((t) => [t, rowsOf(t[1])] as const).sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  const budget = new Map<Member[], number>();
+  const solvable = teams.filter(([, members]) => {
+    if (!members.every((m) => hasBuild(m, f))) return false;
+    budget.set(members, estimatedRowCount(members, f));
+    return true;
+  }).sort((a, b) => budget.get(b[1])! - budget.get(a[1])!);
   if (!solvable.length) return false;
 
-  // the rows these teams are about to open, not the teams themselves: one team with every axis
-  // compared is a thousand rows of work and "0 / 1" says nothing about it. A team's own share
-  // lands when its solve comes back, so the bar steps by whatever that team was worth.
-  const total = solvable.reduce((n, [, members]) => n + rowsOf(members), 0);
+  const total = solvable.reduce((n, [, members]) => n + budget.get(members)!, 0);
   await overlayNow("Running Calculations...");
   if (stale()) return false;
   let done = 0;
@@ -167,7 +166,8 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
   // Counted per team so a report can only ever move that team's own part forward.
   const counted = new Map<Member[], number>();
   const share = (members: Member[], part: number): void => {
-    const at = Math.min(rowsOf(members), Math.round(rowsOf(members) * part));
+    const rows = budget.get(members)!;
+    const at = Math.min(rows, Math.round(rows * part));
     const was = counted.get(members) ?? 0;
     if (at <= was) return;
     counted.set(members, at);
