@@ -19,7 +19,7 @@ import { renderComparison } from "./table.js";
 import { onRefresh } from "./tableactions.js";
 import { watchTeamLinks } from "./banners.js";
 import { wirePeebToggle } from "./icons.js";
-import { overlayPhase, overlayHide, showError, barReset, barProgress, ensureBestPicks, redrawWaits } from "./loading.js";
+import { overlayPhase, overlayHide, showError, barReset, resetSolveTime, barStart, barProgress, ensureBestPicks, redrawWaits } from "./loading.js";
 
 const app = document.getElementById("app")!;
 
@@ -41,12 +41,12 @@ async function runMissing(rows: TeamRow[], stale: () => boolean): Promise<void> 
   if (!missing.length) return;
   overlayPhase("Running Rotations…", true);
   const cached = rows.length - missing.length;
-  barProgress(cached, rows.length);
+  barStart(cached, rows.length, "rows");
   for (let i = 0; i < missing.length; i++) {
     if (stale()) return;
     const row = missing[i]!;
     results.set(row.key, runTeam(row.teamKey, row.members, row.combo));
-    barProgress(cached + i + 1, rows.length);
+    barProgress(cached + i + 1);
     await breathe();
   }
   await paint();
@@ -81,6 +81,7 @@ async function refresh(): Promise<void> {
   cancelQueued();
   const f = structuredClone(filters);
   barReset();
+  resetSolveTime();
   // the table fills in as teams land, at most every 250ms, rather than all at once at the end
   let drawnSolves = -1, drawnRuns = -1;
   const filling = setInterval(() => {

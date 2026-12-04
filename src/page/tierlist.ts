@@ -13,7 +13,7 @@ import { TEAMS, RESONATOR_HUE, FALLBACK_HUE, bestPicks, filters, MATRIX_RESONATO
 import { applyHash, syncHash, resonatorUrl } from "./hash.js";
 import { settingsBox, teamMode, setTeamMode, closedHelp } from "./options.js";
 import { paint } from "./pool.js";
-import { overlay, overlayPhase, overlayHide, showError, ensureBestPicks, redrawWaits } from "./loading.js";
+import { overlay, overlayPhase, overlayHide, showError, barReset, resetSolveTime, ensureBestPicks, redrawWaits } from "./loading.js";
 import { esc, dprOf, buildOf, drawPage, wireHelp, clearBuilds, noteBox } from "./roster.js";
 import { lift } from "./layer.js";
 import { rect, zoom } from "./dom.js";
@@ -260,6 +260,8 @@ let generation = 0;
 /** Solve whatever the filters need that isn't in hand, then rank and draw. */
 async function load(): Promise<void> {
   const gen = ++generation;
+  barReset();
+  resetSolveTime();
   ranked = false;
   // the tiers re-cut and re-filled as teams land, at most every 250ms
   const filling = setInterval(() => {
@@ -279,6 +281,7 @@ async function load(): Promise<void> {
     clearInterval(filling);
   }
   await paint();
+  if (gen !== generation) return;
   ranked = true;
   compute();
   render();

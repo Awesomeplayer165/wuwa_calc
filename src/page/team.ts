@@ -11,7 +11,7 @@ import { renderDetail, previewBackdrop } from "./detail.js";
 import { onSwitch, onSolve } from "./pickmenu.js";
 import type { Attempt } from "./pickmenu.js";
 import { paint, cancelQueued } from "./pool.js";
-import { overlayPhase, overlayNow, overlayHide, showError, barReset, ensureBestPicks, solveQuiet } from "./loading.js";
+import { overlayPhase, overlayNow, overlayHide, showError, barReset, resetSolveTime, ensureBestPicks, solveQuiet } from "./loading.js";
 import { wirePeebToggle } from "./icons.js";
 
 const app = document.getElementById("app")!;
@@ -31,6 +31,7 @@ async function switchTo(teamKey: string, attempts: Attempt[], undo: () => void):
   const stale = (): boolean => gen !== generation;
   cancelQueued();
   barReset();
+  resetSolveTime();
   try {
     for (const attempt of attempts) {
       if (!attempt.setUp()) continue;
@@ -64,7 +65,7 @@ async function bootDetail(): Promise<boolean> {
     overlayPhase("Solving Team…", true);
     await paint();
     // a code carrying its own Matrix flag is solved with every Matrix on
-    await solveQuiet(pending, gearShut(tagFilters(key!)));
+    await solveQuiet(pending, gearShut(tagFilters(key!)), true);
     key = hashTeam();
   }
   const row = key ? rowFromKey(key) : null;

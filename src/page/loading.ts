@@ -15,6 +15,9 @@ export const overlay = document.getElementById("loading")!;
 const overlayStatus = overlay.querySelector<HTMLElement>(".status-text")!;
 const overlayCount = overlay.querySelector<HTMLElement>(".progress-count")!;
 const overlayFill = overlay.querySelector<HTMLElement>(".progress-fill")!;
+const overlayTrack = overlay.querySelector<HTMLElement>(".progress-track")!;
+overlayStatus.setAttribute("role", "status");
+overlayTrack.setAttribute("role", "progressbar");
 /** The error box's help line (each page's html), kept for the team page's box under its tables. */
 const errorHelp = overlay.querySelector(".error-help")?.outerHTML ?? "";
 
@@ -22,7 +25,9 @@ const errorHelp = overlay.querySelector(".error-help")?.outerHTML ?? "";
  *  waits 100ms so a quick redraw doesn't flash it. */
 let overlayTimer: ReturnType<typeof setTimeout> | undefined;
 export function overlayPhase(text: string, now = false): void {
+  barReset();
   overlayStatus.textContent = text;
+  overlayTrack.setAttribute("aria-label", text);
   if (!overlay.hidden) return;
   if (now) { clearTimeout(overlayTimer); overlayTimer = undefined; overlay.hidden = false; return; }
   if (overlayTimer === undefined) overlayTimer = setTimeout(() => {
@@ -51,6 +56,7 @@ export const redrawWaits = (): boolean => pressing || !!document.querySelector("
 
 /** The overlay down, unless an error is up on it: that stays, the page loading on and usable behind. */
 export function overlayHide(): void {
+  stopBarTimer();
   clearTimeout(overlayTimer);
   overlayTimer = undefined;
   if (overlay.querySelector<HTMLElement>(".loading-error")?.hidden === false) return;
@@ -74,6 +80,7 @@ function reportErrored(inPlay: [string, Member[]][], f: Filters): void {
  *  is left as it was: a second copy of the error drawn behind the blur said nothing the box in
  *  front of it did not. */
 export function showError(err: unknown): void {
+  stopBarTimer();
   console.error(err);
   errorText += `${errorText ? "\n\n" : ""}${err instanceof Error ? err.stack ?? err.message : String(err)}`;
   // a team already on screen takes it in a box of its own under its tables instead (`syncPageError`)
@@ -113,22 +120,96 @@ export function syncPageError(): void {
   box.querySelector(".error-text")!.textContent = errorText;
 }
 
-/** The bar counts teams while they solve and rows while they run — two phases, two units, so it
- *  fills once per phase rather than carrying a ratio across the change. */
-export function barReset(): void { overlayFill.style.width = "0%"; overlayCount.textContent = ""; }
-export function barProgress(done: number, total: number): void {
-  overlayFill.style.width = `${total ? (done / total) * 100 : 100}%`;
-  overlayCount.textContent = `${fmt(done)} / ${fmt(total)}`;
+/** A stage reports actual rows or estimated row-equivalents, never an uncounted stage's rate. */
+type ProgressUnit = "rows" | "estimated rows";
+const rateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+let barTimer: ReturnType<typeof setInterval> | undefined;
+let bar: { initial: number; done: number; total: number; unit: ProgressUnit; started: number } | undefined;
+
+function stopBarTimer(): void {
+  clearInterval(barTimer);
+  barTimer = undefined;
 }
 
-/** Solve every team in play whose answer isn't in hand — the bar counts the rows this phase is
- *  opening, the same unit `runMissing()` then counts. Stops where a newer pass has started. Every
+export function barReset(): void {
+  stopBarTimer();
+  bar = undefined;
+  overlayFill.style.width = "0%";
+  overlayCount.textContent = "";
+  overlayCount.removeAttribute("title");
+  overlayTrack.removeAttribute("aria-valuenow");
+  overlayTrack.removeAttribute("aria-valuemax");
+  overlayTrack.removeAttribute("aria-valuetext");
+}
+
+function renderBar(): void {
+  if (!bar) return;
+  const { initial, done, total, unit, started } = bar;
+  const elapsed = performance.now() - started;
+  // Average for this stage, excluding cached rows. Wait out the first burst.
+  const perSecond = elapsed > 0 ? (done - initial) * 1000 / elapsed : 0;
+  const rate = elapsed >= 500 && perSecond >= 0.01 ? rateFormat.format(perSecond) : "";
+  const count = `${fmt(done)} / ${fmt(total)}`;
+  const short = unit === "rows" ? "rows" : "est. rows";
+  overlayFill.style.width = `${done / total * 100}%`;
+  overlayCount.textContent = `${count} ${short}${rate ? ` · ${rate} ${short}/s` : ""}`;
+  overlayTrack.setAttribute("aria-valuenow", String(done));
+  overlayTrack.setAttribute("aria-valuetext",
+    `${fmt(done)} of ${fmt(total)} ${unit}${rate ? `, ${rate} ${unit} per second on average` : ""}`);
+}
+
+export function barStart(initial: number, total: number, unit: ProgressUnit): void {
+  barReset();
+  if (!Number.isFinite(total) || total <= 0 || initial >= total) return;
+  bar = { initial, done: initial, total, unit, started: performance.now() };
+  overlayTrack.setAttribute("aria-valuemax", String(total));
+  overlayCount.title = "Average processing rate for this stage (excludes cached rows)";
+  renderBar();
+  // Many worker messages can arrive together. Keep DOM and time reads off their path.
+  barTimer = setInterval(renderBar, 250);
+}
+
+export function barProgress(done: number): void {
+  if (!bar || done <= bar.done) return;
+  bar.done = Math.min(done, bar.total);
+  if (bar.done === bar.total) {
+    stopBarTimer();
+    renderBar();
+  }
+}
+
+let duration: HTMLElement | undefined;
+let solvedMs = 0;
+
+/** One page pass can solve more than one batch; show their combined time, not cached work. */
+export function resetSolveTime(): void {
+  solvedMs = 0;
+  if (duration) duration.hidden = true;
+}
+
+export function recordSolveTime(started: number): void {
+  solvedMs += performance.now() - started;
+  if (!duration) {
+    duration = document.createElement("output");
+    duration.className = "solve-duration";
+    document.body.append(duration);
+  }
+  duration.textContent = `Solved in ${(solvedMs / 1000).toFixed(1)} s`;
+  duration.hidden = false;
+}
+
+/** Solve every team in play whose answer isn't in hand — the bar counts forecast rows for solves,
+ *  and `runMissing()` counts actual rows. Stops where a newer pass has started. Every
  *  team in play whose solve threw, saved or new, has its error put up (`reportErrored`).
  *  @returns whether anything was solved. */
 export async function ensureBestPicks(inPlay: [string, Member[]][], f: Filters,
     stale: () => boolean): Promise<boolean> {
+  const started = performance.now();
   const solved = await solveMissing(inPlay, f, stale);
-  if (!stale()) reportErrored(inPlay, f);
+  if (!stale()) {
+    reportErrored(inPlay, f);
+    if (solved && overlay.querySelector<HTMLElement>(".loading-error")?.hidden !== false) recordSolveTime(started);
+  }
   return solved;
 }
 
@@ -149,14 +230,15 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
   if (!solvable.length) return false;
 
   const total = solvable.reduce((n, [, members]) => n + budget.get(members)!, 0);
+  const oneRowEach = solvable.every(([, members]) => budget.get(members) === 1);
   await overlayNow("Running Calculations...");
   if (stale()) return false;
+  barStart(0, total, oneRowEach ? "rows" : "estimated rows");
   let done = 0;
   // the bar is the newest pass's alone: an older one's teams finishing behind it move nothing
   const progress = (): void => {
-    if (!stale()) barProgress(done, total);
+    if (!stale()) barProgress(done);
   };
-  progress();
 
   // A team's own share of the bar, filled in as its solve reports how far in it is — one team with
   // every axis compared is the whole phase, and without this the bar sits at zero for all of it.
@@ -164,7 +246,7 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
   const counted = new Map<Member[], number>();
   const share = (members: Member[], part: number): void => {
     const rows = budget.get(members)!;
-    const at = Math.min(rows, Math.round(rows * part));
+    const at = part >= 1 ? rows : Math.min(rows - 1, Math.round(rows * part));
     const was = counted.get(members) ?? 0;
     if (at <= was) return;
     counted.set(members, at);
@@ -180,9 +262,12 @@ async function solveMissing(inPlay: [string, Member[]][], f: Filters, stale: () 
 
 /** One team solved under `f` with no overlay and no redraw — what an open pick menu reads its Compare
  *  figures off (pickmenu.ts). */
-export async function solveQuiet(teamKey: string, f: Filters): Promise<void> {
+export async function solveQuiet(teamKey: string, f: Filters, track = false): Promise<void> {
   const members = TEAMS[teamKey]!;
   if (bestPicks.has(bestKey(teamKey, members, f)) || !members.every((m) => hasBuild(m, f))) return;
+  const started = track ? performance.now() : 0;
   await solveAll([[teamKey, members]], f, () => {});
+  const solved = bestPicks.get(bestKey(teamKey, members, f));
+  if (track && solved?.rows.length && !solved.scores.some((s) => s.error !== undefined)) recordSolveTime(started);
 }
 
