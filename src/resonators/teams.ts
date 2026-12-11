@@ -245,11 +245,12 @@ const TEAMS: Slot[][] = [
   // 4 (PHRO_11s) or 5 (PHRO_12s)
 
   // double subdps teams
-  [PHRO_5fba, [JINHSI_SUPPORT, QIUYUAN, ROCCIA], [CANTARELLA]],
-  [PHRO_4fba, [DANJIN, LUCILLA, LYNAE_RUPTURE, ANNA_CONCORD, REBECCA], [CANTARELLA]],
+  [PHRO_4fba, [JINHSI_SUPPORT, QIUYUAN, ROCCIA], [CANTARELLA]],
+  [PHRO_3fba, [DANJIN, LUCILLA, LYNAE_RUPTURE, ANNA_CONCORD, REBECCA], [CANTARELLA]],
   [PHRO_5fba, [ROCCIA], [QIUYUAN]],
   [PHRO_4fba, [DANJIN], [QIUYUAN]],
-  [PHRO_4fba, [QIUYUAN, ROCCIA], [LUCILLA]],
+  [PHRO_4fba, [ROCCIA], [LUCILLA]],
+  [PHRO_3fba, [QIUYUAN], [LUCILLA]],
   [PHRO_3fba, [DANJIN], [LUCILLA]],
 
   [PHRO_4fba, [QIUYUAN, ROCCIA], [LYNAE_RUPTURE, ANNA_CONCORD, REBECCA]],
@@ -265,7 +266,7 @@ const TEAMS: Slot[][] = [
 
   // cartethyia: aero HP-scaling basic attack on Aero Erosion — Aero Rover and Chisa both raise the
   // status's own cap, which is what her Erosion ticks and her Blade's amplification both read
-  [[SUISUI, CHISA_FAST, CIACCONA, ROVER_AERO].orSupport(), [SANHUA, ROVER_AERO, CHISA, AALTO], CARTETHYIA],
+  [[SUISUI, CHISA_FAST, CIACCONA, ROVER_AERO].orSupport(), [SANHUA, ROVER_AERO, CHISA_FAST, AALTO], CARTETHYIA],
   [[SUISUI].orSupport(), [CIACCONA], CARTETHYIA],
   [[CHISA_FAST, ROVER_AERO, CIACCONA, LUCIELLE], [ANNA_CONCORD], CARTETHYIA],
   [[CHISA_FAST, ROVER_AERO, CIACCONA, LUCIELLE, MORNYE], [LYNAE_RUPTURE], CARTETHYIA],

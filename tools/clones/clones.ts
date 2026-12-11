@@ -92,7 +92,9 @@ function render(): void {
   const head = `<div class="c">Resonator</div>`
     + `<div class="c num">Team Avg DPR</div>`
     + `<div class="c num huehead" title="Click to colour the column by rank">Compare</div><div class="c"></div>`;
-  const boxes = settingsBox({ cost: filters.cost, open: !closedHelp.has("settings"), matrix: filters.matrix.length > 0 });
+  const boxes = settingsBox({
+    cost: filters.cost, open: !closedHelp.has("settings"), matrix: filters.matrix.length > 0,
+  });
   drawPage(app, boxes, "", 4, head, body);
   app.querySelector(".tgrid")?.classList.toggle("hued", hued);
 }
