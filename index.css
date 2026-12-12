@@ -205,12 +205,13 @@ body:has(> .topnav) { --navh: 53px; }
   white-space: nowrap;
   user-select: none;
 }
-/* the page switch: the peeb switch's pill, two equal halves, the knob under the page it is on (none on a page
-   that is neither). That half has no link, so pressing it again stays put */
+/* The page switch uses equal segments; the current page has no link. */
 .pagetoggle {
+  --pages: 3;
+  --active-page: 0;
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(var(--pages), 1fr);
   height: 41px;
   box-sizing: border-box;
   padding: 3px;
@@ -219,21 +220,19 @@ body:has(> .topnav) { --navh: 53px; }
   background: var(--bg);
   transition: border-color .12s;
 }
+.pagetoggle[data-pages="4"] { --pages: 4; }
+.pagetoggle:has(> a:nth-of-type(2)[aria-current]) { --active-page: 1; }
+.pagetoggle:has(> a:nth-of-type(3)[aria-current]) { --active-page: 2; }
+.pagetoggle:has(> a:nth-of-type(4)[aria-current]) { --active-page: 3; }
 .pagetoggle .knob {
   position: absolute;
   top: 3px;
   bottom: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
+  left: calc(3px + (100% - 6px) / var(--pages) * var(--active-page));
+  width: calc((100% - 6px) / var(--pages));
   border-radius: 999px;
   background: var(--surface-3);
 }
-.pagetoggle:has(a:last-of-type[aria-current]) .knob { left: 50%; }
-/* the team page's three thirds (team.html), its own the middle one */
-.pagetoggle:has(> a:nth-of-type(3)) { grid-template-columns: 1fr 1fr 1fr; }
-.pagetoggle:has(> a:nth-of-type(3)) .knob { width: calc((100% - 6px) / 3); }
-.pagetoggle:has(> a:nth-of-type(3)):has(> a:nth-of-type(2)[aria-current]) .knob { left: calc(3px + (100% - 6px) / 3); }
-.pagetoggle:has(> a:nth-of-type(3)[aria-current]) .knob { left: calc(3px + 2 * (100% - 6px) / 3); }
 .pagetoggle:not(:has(a[aria-current])) .knob { display: none; }
 .pagetoggle a {
   position: relative;
@@ -291,7 +290,7 @@ body:has(> .topnav) { --navh: 53px; }
   .peebs .pagetoggle { justify-self: end; }
   .peebs .peebbar { min-width: 0; }
 }
-/* the team page's nav also holds a third page and the banner switch, so each step above comes sooner there */
+/* the team page's nav also holds a fourth page and the banner switch, so each step above comes sooner there */
 @media (max-width: 1193px) {
   .teampage.peebs .topnav { grid-template-columns: 1fr auto auto; }
 }
