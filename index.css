@@ -211,7 +211,7 @@ body:has(> .topnav) { --navh: 53px; }
   --active-page: 0;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--pages), 1fr);
+  grid-template-columns: repeat(var(--pages), minmax(0, 1fr));
   height: 41px;
   box-sizing: border-box;
   padding: 3px;
