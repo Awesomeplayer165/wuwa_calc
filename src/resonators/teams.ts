@@ -359,6 +359,10 @@ const TEAMS: Slot[][] = [
   [[MORNYE].orSupport(), [LYNAE_RUPTURE, REBECCA], HROVER],
   [[LUCIELLE].orSupport(), [ANNA_CONCORD], HROVER],
   [[SHOREKEEPER].orSupport(), PHRO_3fba, [ROVER_HAVOC_SUB]],
+
+  // Append Augusta additions so existing position-based team links and shipped solves keep their IDs.
+  [[MORNYE].orSupport(), [LYNAE_RUPTURE], AUGUSTA],
+  [[LUCIELLE].orSupport(), [ANNA_CONCORD], AUGUSTA],
 ];
 
 /** `mdps[i]`: whether slot i is the team's one main DPS — per team, never stamped on the shared
